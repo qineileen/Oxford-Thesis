@@ -1,0 +1,21 @@
+\begin{thebibliography}{1}
+
+\bibitem{Markowitz1952}
+Harry Markowitz.
+\newblock Portfolio selection.
+\newblock {\em The Journal of Finance}, 7(1):77--91, 1952.
+\newblock https://doi.org/10.1111/j.1540-6261.1952.tb01525.x.
+
+\bibitem{OfekRichardson2003}
+Eli Ofek and Matthew Richardson.
+\newblock Dotcom mania: The rise and fall of internet stock prices.
+\newblock {\em The Journal of Finance}, 58(3):1113--1137, 2003.
+\newblock https://doi.org/10.1111/1540-6261.00560.
+
+\bibitem{RamelliWagner2020}
+Stefano Ramelli and Alexander~F. Wagner.
+\newblock Feverish stock price reactions to covid-19.
+\newblock {\em The Review of Corporate Finance Studies}, 9(3):622--655, 2020.
+\newblock https://doi.org/10.1093/rcfs/cfaa012.
+
+\end{thebibliography}

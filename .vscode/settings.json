@@ -1,0 +1,6 @@
+{
+  "[latex]": {
+    "editor.wordWrap": "on"
+  },
+  "latex-workshop.formatting.latexindent.path": ""
+}

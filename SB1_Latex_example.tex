@@ -1,0 +1,410 @@
+\documentclass[a4paper,11pt]{article}
+
+\usepackage{geometry} % for making easy changes to page layout
+\geometry{a4paper,left=20mm,right=20mm,top=20mm,bottom=25mm}
+\setlength{\emergencystretch}{3em} % improve line breaking and reduce underfull hboxes
+\tolerance=2000
+\hbadness=10000 % suppress reports for mildly underfull boxes
+
+\usepackage{parskip} % for blank lines between paragraphs 
+\usepackage{multirow}
+\usepackage{amsmath}
+\usepackage{graphicx} % for \includegraphics{} etc
+\usepackage{siunitx}
+\usepackage{listings}
+\usepackage{courier}
+\usepackage{array}
+\lstset{
+	language=R,
+	basicstyle=\footnotesize\fontfamily{pcr}\selectfont,
+	breaklines=true,
+	breakatwhitespace=false,
+	showstringspaces=false,
+	columns=fullflexible,
+	frame=single,
+	numbers=left,
+	numberstyle=\tiny,
+	tabsize=2
+}
+
+\title{Factor Modelling of US Manufacturing Portfolio Excess Returns (1990–2025)}
+\author{1096276}
+\date{24 November 2026}
+
+\begin{document}
+
+
+\maketitle
+
+\section{Introduction}
+
+This report investigates the monthly excess return of a US manufacturing portfolio,
+\begin{equation}
+y_{t}=\mathrm{Manu}{\mathrm{f}}_{t}-\mathrm{R}{\mathrm{F}}_{t}
+\end{equation}
+using data from January 1990 to December 2025. The explanatory variables are the market excess return MktRF, the Fama–French factors SMB, HML, RMW, CMA, and momentum Mom, as well as calendar information (Month) and a recession indicator (Recession). The aim is to obtain an interpretable normal linear model and to give a full interpretation of the fitted model. Complete R code for this report is provided in the Appendix.
+
+
+\section{Exploratory Data Analysis (Part a)}
+
+The dataset contains $n = 432$ monthly observations from January 1990 to December 2025, with no missing values. For modelling, this relatively large sample provides ample degrees of freedom to estimate multi-factor linear regressions and interaction terms. It also allows us to rely on Central Limit Theorem asymptotic if there exists mild departures from residual normality. Table~\ref{tab:Table_Summary_Statistics} contains the summary statistics for the excess return y = Manuf - RF, the six Fama–French factors, the raw manufacturing return (Manuf), and the risk-free rate (RF).
+\begin{table}[htb]
+	\centering
+	\caption{Summary Statistics of Monthly Returns (\% per Month, $n=432$)}
+	\label{tab:Table_Summary_Statistics}
+	\resizebox{\textwidth}{!}{%
+		\setlength{\tabcolsep}{2pt}%
+		\begin{tabular}{|l|S|S|S|S|S|S|S|S|S|S|}
+			\hline
+			\textbf{Variable} & \multicolumn{1}{c|}{\textbf{Mean}} & \multicolumn{1}{c|}{\textbf{SD}} & \multicolumn{1}{c|}{\textbf{Min}} & \multicolumn{1}{c|}{\boldmath{$Q_1$}} & \multicolumn{1}{c|}{\textbf{Median}} & \multicolumn{1}{c|}{\boldmath{$Q_3$}} & \multicolumn{1}{c|}{\textbf{Max}} & \multicolumn{1}{c|}{\textbf{IQR}} & \multicolumn{1}{c|}{\textbf{Skewness}} & \multicolumn{1}{c|}{\shortstack{\textbf{Excess}\\\textbf{Kurtosis}}} \\
+			\hline
+			y & 0.775 & 4.854  & -20.79  & -1.945 & 1.170 & 3.723 & 17.05 & 5.668 & -0.517 & 1.596  \\
+			\hline
+			MktRF & 0.739 & 4.389  & -17.20  & -1.933 & 1.255 & 3.413 & 13.58 & 5.345 & -0.570 & 1.070  \\
+			\hline
+			SMB & 0.069 & 3.056  & -15.53  & -1.830 & -0.040  & 1.822 & 18.54 & 3.652 & 0.425  & 4.188  \\
+			\hline
+			HML & 0.143 & 3.231  & -13.83  & -1.680 & -0.090  & 1.723 & 12.86 & 3.402 & 0.210  & 2.243  \\
+			\hline
+			RMW & 0.340 & 2.599  & -18.93  & -0.945 & 0.335 & 1.435 & 13.04 & 2.380 & -0.408 & 9.821  \\
+			\hline
+			CMA & 0.156 & 2.168  & -7.06 & -1.125 & -0.060  & 1.380 & 9.00 & 2.505 & 0.452  & 1.665  \\
+			\hline
+			Mom & 0.440 & 4.638  & -34.36  & -1.435 & 0.565 & 2.922 & 18.05 & 4.358 & -1.452 & 10.318 \\
+			\hline
+			Manuf & 0.998 & 4.849  & -20.71  & -1.737 & 1.370 & 3.955 & 17.06 & 5.692 & -0.531 & 1.608  \\
+			\hline
+			RF  & 0.223 & 0.187  & 0.00 & 0.010 & 0.210 & 0.400 & 0.69 & 0.390 & 0.252  & -1.198 \\
+			\hline
+		\end{tabular}
+	}
+\end{table}
+
+\subsection{Univariate Distribution}
+\begin{figure}[htb]
+	\centering
+	\includegraphics[width=0.8\textwidth]{images/HistoDiagram_y.png}
+	\caption{Univariate Histograms of excess return of the manufacturing portfolio, the market excess return and the Fama-French factors}
+	\label{fig:univariate-histograms}
+\end{figure}
+
+
+The univariate histograms with overlaid normal density curves (Figure~\ref{fig:univariate-histograms}) and Table~\ref{tab:Table_Summary_Statistics} highlight three main features of the return distributions:
+\begin{itemize}
+	\item \textbf{Manufacturing has positive average premia and higher volatility:} Over the 36-year period, the average manufacturing excess return is 0.775\% per month, which is slightly higher than the average market excess return of 0.739\% per month. Manufacturing is also slightly more volatile than the market (SD=4.854\% vs. 4.389\%). All five additional factors have positive sample means, led by Mom (0.440\%) and RMW (0.340\%). This result is consistent with the fundamental finance principle of risk-return trade-off: the slightly higher expected return comes at the cost of bearing marginally higher volatility than the market \cite{Markowitz1952}.
+	\item \textbf{Negative skewness in market-related returns and momentum:} Both y ($G_{1}=-0.517$) and MktRF ($G_{1}=-0.570$) are moderately left-skewed, with medians (1.170\% and 1.255\%) exceeding their means. This asymmetry indicates sharp equity drawdowns. Mom shows the strongest left skew ($G_{1}=-1.452$) and lower tail (minimum $-34.36\%$, occurring during the April 2009). OLS is sensitive to extreme predictor values, so these severe lower-tail observations will act as high-leverage points. Therefore, influence diagnostics is essential to verify that isolated crash months do not distort the slopes of the model.
+	\item \textbf{Heavy tails across all return series:} Every equity return variable has positive excess kurtosis. As shown in Figure~\ref{fig:univariate-histograms}, their distributions have sharper peaks and thicker tails than the normal curve. This is most evident in Mom ($G_{2}=10.318$), RMW ($G_{2}=9.821$), and SMB ($G_{2}=4.188$), indicating that extreme values occur far more frequently than under normality. This shows that in actual markets, "black swan" extreme events, such as the 2008 subprime mortgage crisis, occur much more frequently than standard mathematical models predict. Although linear regression does not require the predictors to be normally distributed, extreme factor shocks can lead to heavy-tailed or heteroskedastic model errors. Therefore, careful checks of residual normality and constant variance before fitting the linear regression model is necessary.
+\end{itemize}
+
+\subsection{Bivariate Relationships and Factor Correlations}
+Figure~\ref{fig:Figure_Biv_Rela} displays scatterplots of y against each continuous factor (with OLS trend lines and Pearson correlations r) and boxplots of y across Month and Recession. Table~\ref{tab:Table_Pairwise_Pearson} displays the full pairwise correlation matrix among y and the six factors. Table~\ref{tab:Table_Excess_Returns} summarises y by US recession status. Examining these single-variable relationships and correlations among predictors helps shape the initial model and flags potential multicollinearity issues.
+% It is also possible to include figures.
+
+% \subsection{Univariate Distribution}
+\begin{figure}[htb]
+	\centering
+	\includegraphics[width=0.8\textwidth]{Images/BivariateRelationship_Fig2.png}
+	\caption{Bivariate relationships between monthly US manufacturing excess returns (y, \%) and each Fama–French factor, month, and recession status (1990–2025, n = 432).}
+	\label{fig:Figure_Biv_Rela}
+\end{figure}
+
+\begin{table}[htb]
+	\centering
+	\normalsize
+	\caption{Pairwise Pearson Correlation Matrix}
+	\label{tab:Table_Pairwise_Pearson}
+	% \resizebox{\textwidth}{!}{%
+		\begin{tabular}{|l|S|S|S|S|S|S|S|}
+			\hline
+			\textbf{Variable} & \multicolumn{1}{c|}{\textbf{y}} & \multicolumn{1}{c|}{\textbf{MktRF}} & \multicolumn{1}{c|}{\textbf{SMB}} & \multicolumn{1}{c|}{\textbf{HML}} & \multicolumn{1}{c|}{\textbf{RMW}} & \multicolumn{1}{c|}{\textbf{CMA}} & \multicolumn{1}{c|}{\textbf{Mom}} \\
+			\hline
+			y & 1  & 0.909  & 0.239 & 0.071 & -0.131  & -0.154  & -0.331  \\
+			\hline
+			MktRF & 0.909 & 1 & 0.232 & -0.118  & -0.316  & -0.325  & -0.282  \\
+			\hline
+			SMB & 0.239 & 0.232  & 1 & 0.025 & -0.439  & -0.032  & -0.084  \\
+			\hline
+			HML & 0.071 & -0.118 & 0.025 & 1 & 0.316 & 0.652 & -0.202  \\
+			\hline
+			RMW & -0.131& -0.316 & -0.439  & 0.316 & 1 & 0.228 & 0.048 \\
+			\hline
+			CMA & -0.154& -0.325 & -0.032  & 0.652 & 0.228 & 1 & 0.031 \\
+			\hline
+			Mom & -0.331& -0.282 & -0.084  & -0.202  & 0.048 & 0.031 & 1 \\
+			\hline
+		\end{tabular}
+	% }
+\end{table}
+\begin{table}[htb]
+	\centering
+	\normalsize
+	\caption{Summary Statistics of Manufacturing Excess Return (y, \%) by Recession Status}
+	\label{tab:Table_Excess_Returns}
+	% \resizebox{\textwidth}{!}{%
+	\begin{tabular}{|l|S|S|S|S|S|S|S|}
+		\hline
+		\textbf{Recession} & \multicolumn{1}{c|}{\textbf{n}} & \multicolumn{1}{c|}{\textbf{Percentage}} & \multicolumn{1}{c|}{\textbf{Mean}} & \multicolumn{1}{c|}{\textbf{SD}} & \multicolumn{1}{c|}{\textbf{Median}} & \multicolumn{1}{c|}{\textbf{Min}} & \multicolumn{1}{c|}{\textbf{Max}} \\
+		\hline
+		0 & 396 & 91.667 & 0.696 & 4.333  & 1.20  & -14.74  & 14.17 \\
+		\hline
+		1 & 36 & 8.333  & -1.358 & 8.551  & 0.42 & -20.79  & 17.05 \\
+		\hline
+	\end{tabular}
+	% }
+\end{table}
+
+The bivariate analysis highlights the following features:
+\begin{itemize}
+	\item \textbf{Manufacturing excess return exhibits a strong linear dependence on the market:} The scatter plot of y versus MktRF shows a very strong, positive, linear relationship ($r=0.909$), indicating that manufacturing returns closely follow the market. This supports using CAPM as baseline model. The data also indicates that the market factor alone explains over 82\% ( $r^{2}\approx 0.826$) of the monthly variation in manufacturing excess returns.
+	\item \textbf{Weak to moderate individual relationships and low correlations among factors:} Figure~\ref{fig:Figure_Biv_Rela} shows that y is positively correlated with SMB ($r=0.239$), nearly uncorrelated with HML ($r=0.071$), weakly negatively correlated with RMW ($r=-0.131$) and CMA ($r=-0.154$), and moderately negatively correlated with Mom ($r=-0.331$). However, Table~\ref{tab:Table_Pairwise_Pearson} shows substantial correlations among the predictors, especially between HML and CMA ($r=0.652$), SMB and RMW ($r=-0.439$), and MktRF with CMA ($r=-0.325$), RMW ($r=-0.316$), and Mom ($r=-0.282$). As a result, bivariate scatterplots are insufficient for selecting predictors or identifying true factor loadings. Multivariable methods like partial F-tests or AIC/BIC are necessary for isolating individual partial effects and controlling for market confounding. Variance Inflation Factors should also be checked in the final model to ensure that multicollinearity does not inflate standard errors, especially between HML and CMA.
+	\item \textbf{Weak calendar variation:} The box plot of manufacturing excess return by month in Figure~\ref{fig:Figure_Biv_Rela} displays similar spreads and heavily overlapping interquartile ranges across all 12 months. However, sample means over each month vary, with its peak in November (2.955\%) and trough in September (-1.373\%), which indicates there is unlikely to have any systematic linear trend across the year. January's mean is close to zero (-0.050\%), suggesting no significant evidence of a positive "January effect".
+	\item \textbf{Lower average returns and heightened volatility in recessions:} According to Table~\ref{tab:Table_Excess_Returns} and Figure~\ref{fig:Figure_Biv_Rela}, only 36 of the 432 months fall in recessions. During recession months, average manufacturing excess returns turn negative (-1.358\% vs. +0.969\% outside recessions). At the same time, return volatility nearly doubles (SD=8.551\% vs. 4.333\%). This high-volatility period also produces the most extreme outcomes in the entire sample, containing both the sample minimum (-20.79\%) and maximum (+17.05\%). These regime differences encourage introducing a Recession main effect and MktRF:Recession interaction to test whether the manufacturing portfolio's intercept or market sensitivity changes during recession. It is also necessary to be cautious that the small recession subsample ($n=36$) and elevated dispersion will reduce statistical power, widen confidence intervals on regime-specific parameters, and potentially introduce heteroskedasticity across regimes.
+\end{itemize}
+\section{Modelling: CAPM and Multi-Factor Selection (Part b)}
+\subsection{Baseline CAPM Estimation and Hypothesis Tests}
+The CAPM model $y_{t}=\alpha +\beta \,{\text{MktRF}}_{t}+{\varepsilon }_{t}$ after fitting is:
+$${\hat{y}}_{t}=0.0316+1.0052\,{\text{MktRF}}_{t},$$
+with $R^{2}=0.8262$. Thus, the market movements account for 82.6\% of the month-to-month volatility in manufacturing excess returns. The residual standard error $\hat{\sigma }=2.026\%$, indicating that conditioning on MktRF cuts unexplained monthly volatility by more than half, compared with the raw standard deviation of y (4.854\%). For F-statistics, $F_{1,430}=2044.2$ and $p < 2.2\times {10}^{-16}$, showing strong evidence to reject the null hypothesis $H_{0}:\beta =0$, and therefore a strong linear dependence on the market.
+\subsubsection{Test of ${H}_{0}:\alpha=0$ v.s. ${H}_{1}:\alpha \neq 0$}
+The estimate is $\hat{\alpha }=0.0316\%$ with a SE=0.0988\%, yielding $t_{430}=0.3201$ (p=0.7491) and a 95\% confidence interval of [-0.1626\%, 0.2259\%]. With $\hat{\alpha }$ being only 0.32 standard errors away from 0 with $p=0.7491$, as well as with 0 lying inside the 95\% CI, there is little evidence to reject $H_{0}$. As a result, there is no evidence that the manufacturing portfolio earned abnormal returns beyond what is predicted by its market exposure, consistent with the CAPM prediction $\alpha=0$.
+\subsubsection{Test of $H_0:{\beta }=1$ v.s. $H_1:\beta \neq 1$}
+The estimated market beta is $\hat{\beta }=1.0052$ with a SE=0.0222, giving:
+$$t=\frac{1.0052-1}{0.0222}=0.2357\quad \left(\text{df}=430,\ p=0.8138\right)$$
+with a 95\% confidence interval of [0.9615, 1.0489]. Since 1 lies inside this interval, we fail to reject $H_{0}$. Under the CAPM, the manufacturing portfolio moves essentially one-for-one with the market.
+
+\subsection{Multi-factor model selection}
+We fit the full six-factor Fama-French model:
+\begin{equation*}
+	\begin{aligned}
+		y_{t}=&\, \alpha +{\beta }_{\text{Mkt}}{\text{MktRF}}_{t}+{\beta }_{\text{SMB}}{\text{SMB}}_{t}+{\beta }_{\text{HML}}{\text{HML}}_{t}+{\beta }_{\text{RMW}}{\text{RMW}}_{t}\\
+		&+{\beta }_{\text{CMA}}{\text{CMA}}_{t} + {\beta }_{\text{Mom}}{\text{Mom}}_{t}+{\varepsilon }_{t}
+	\end{aligned}
+\end{equation*}
+
+
+A nested partial F-test comparing the CAPM (RSS=1764.6, df=430) against the six-factor model (RSS=1187.9, df=425) yields:
+$$F_{5,\ 425}=41.263,\quad \quad p< 2.2\times {10}^{-16}$$
+This strongly rejects $H_{0}:{\beta }_{\text{SMB}}={\beta }_{\text{HML}}={\beta }_{\text{RMW}}={\beta }_{\text{CMA}}={\beta }_{\text{Mom}}=0$. At the same time, the six-factor model reduces RSS by 32.7\%, raises $R^{2}$ from 0.8262 to 0.8830, and reduces RSE from 2.026\% to 1.672\%.\\
+In the six-factor model, every individual factor is significant at the 5\% level: MktRF, RMW has $p < 2\times {10}^{-16}$, SMB has $p=2.46\times {10}^{-6}$, CMA has $p=0.00051$, Mom has $p=0.0060$, and HML has $p=0.0101$.
+\begin{table}[htb]
+	\centering
+	\normalsize
+	\caption{Single-Term Deletion Diagnostics from the Full Six-Factor Model}
+	\label{tab:Table_Single_Term_Deletion}
+	\begin{tabular}{|l|S|S|S|S|S|}
+		\hline
+		\textbf{Term Dropped} & \multicolumn{1}{c|}{\textbf{df}} & \multicolumn{1}{c|}{\textbf{Sum of Sq}} & \multicolumn{1}{c|}{\textbf{RSS}} & \multicolumn{1}{c|}{\textbf{AIC}} & \multicolumn{1}{c|}{\textbf{BIC}} \\
+		\hline
+		$<$none$>$&  && & & \\
+		(Full 6-factor model) & {--} & {--}  & {\textbf{1187.9}} & {\textbf{450.99}} & {\textbf{479.46}} \\
+		\hline
+		HML  & 1 & 18.6  & 1206.6  & 455.71  & 480.12  \\
+		\hline
+		MoM  & 1 & 21.3  & 1209.3  & 456.67  & 481.08  \\
+		\hline
+		CMA  & 1 & 34.3  & 1222.3  & 461.29  & 485.70  \\
+		\hline
+		SMB  & 1 & 63.8  & 1251.7  & 471.51  & 495.99  \\
+		\hline
+		RMW  & 1 & 212.9 & 1400.8 & 520.19  & 544.60  \\
+		\hline
+		MKtRF & 1 & 7028.1  & 821.6 & 1284.42 & 1308.83 \\
+		\hline
+	\end{tabular}
+\end{table}
+
+Every single-term deletion increases AIC and BIC, so all five Fama-French factors help to explain the excess return beyond the market.\\
+Since the partial F-test, individual t-tests, AIC, and BIC all support retaining the six predictors, the full six-factor model (y $\sim$ MktRF + SMB + HML + RMW + CMA + MoM) is the preferred model.
+\section{Calendar Effects(Part c)}
+We use hypothesis test, including individual t-tests for the 1-df additional calendar factor and nested partial F-tests against the six-factor base model, as well as model selection metrics, including adjusted $R^{2}$, AIC, and BIC, to assess the four candidate models: not to include calendar information, adding Month as a continuous variable, adding a binary January indicator and adding Month as a 12-level categorical factor. The result for nested partial F-tests and model selection metrics are summarized in Table~\ref{tab:Table_Calendar_Factors}:
+
+\begin{table}[htb]
+	\centering
+	\normalsize
+	\caption{Comparison of Calendar-related Factors Added to the Six-Factor Model}
+	\label{tab:Table_Calendar_Factors}
+	\resizebox{\textwidth}{!}{%
+		\begin{tabular}{|l|S|S|S|S|S|S|S|S|}
+			\hline
+			\shortstack{\textbf{Model}\\\textbf{Specification}} & \multicolumn{1}{c|}{\shortstack{\textbf{Extra}\\\textbf{df}}} & \multicolumn{1}{c|}{\textbf{Res.df}} & \multicolumn{1}{c|}{\textbf{RSS}} & \multicolumn{1}{c|}{\textbf{Adj.R2}} & \multicolumn{1}{c|}{\textbf{Partial F}} & \multicolumn{1}{c|}{\textbf{P-Value}}& \multicolumn{1}{c|}{\textbf{AIC}}& \multicolumn{1}{c|}{\textbf{BIC}}\\
+			\hline
+			\shortstack{\textbf{No Calendar}\\\textbf{Factor}}  & 0 & 425 & 1187.93 & 0.8814 & {--} & {--} & {\textbf{1678.95}} & {\textbf{1711.50}}\\
+			\hline
+			Continuous Month & 1 & 424 & 1187.79 & 0.8811 & 0.049 & 0.8254 & 1680.90 & 1717.51\\
+			\hline
+			January Indicator & 1 & 424 & 1186.76 & 0.8812 & 0.418 & 0.5182 & 1680.52 & 1717.14\\
+			\hline
+			Categorical Factor & 11 & 414 & 1138.28 & {\textbf{0.8833}} & 1.642 & 0.0848 & 1682.51 & 1759.81\\
+			\hline
+		\end{tabular}
+	}
+\end{table}
+
+We will evaluate each choice separately:
+\begin{itemize}
+	\item \textbf{Continuous Month:} The individual t-test of $H_{0}:{\gamma }_{\text{Month}}=0$ yields a t statistic $t_{424}=-0.2207$ and $p=0.8254$, providing little evidence to reject $H_{0}$. Consistently, adjusted $R^{2}$ declines slightly (0.8811), while both AIC ($\Delta \text{AIC}=+1.95$) and BIC ($\Delta \text{BIC}=+6.02$) worsen. This aligns with the conclusion we made in part (a) that there is unlikely to be any systematic linear trend across the year. Conceptually, treating Month as continuous also imposes an artificial jump between December and the immediately following January.
+	\item \textbf{Binary January Indicator (Jan):} As discussed in part (a), there is no evidence of a January effect. The estimated January shift is statistically insignificant with $t_{424}=-0.647$ and p=0.5182. Consistently, this model lowers adjusted $R^{2} (0.8812)$ and increases both AIC ($\Delta \text{AIC}=+1.57$) and BIC ($\Delta \text{BIC}=+5.64$).
+	\item \textbf{Categorical Calendar Factor:} The nested partial F-test yields a $F_{11,414}=1.642$ and $p=0.0848$, which is not statistically significant at the 5\% level. Although adjusted $R^{2}$ rises slightly from 0.8814 to 0.8833, both information criteria reject the extra complexity, with AIC worsening by +3.56 and BIC worsening sharply by +48.31. This is consistent with the heavily overlapping monthly interquartile ranges observed in Part (a).
+\end{itemize}
+As a result, we prefer not to include the calendar information at all and choose the normal Fama-French six-factor model.
+\section{Recession Sensitivity (Part d)}
+To investigate whether the manufacturing portfolio's market beta changes during recessions, we add Recession and the interaction MktRF:Recession to the CAPM and the six-factor model:
+$$y_{t}=\alpha +{\beta }_{1}\,{\text{MktRF}}_{t}+{\delta }_{0}\,{\text{Recession}}_{t}+{\delta }_{1}\,\left({\text{MktRF}}_{t}\times {\text{Recession}}_{t}\right)+{\varepsilon }_{t}$$
+$$y_{t}=\alpha +{\beta }_{1}\,{\text{MktRF}}_{t}+{\delta }_{0}\,{\text{Recession}}_{t}+{\delta }_{1}\,\left({\text{MktRF}}_{t}\times {\text{Recession}}_{t}\right)+\sum_{j} {\beta }_{j}f_{jt}+{\varepsilon }_{t}$$
+${\delta }_{1}$ denotes the interaction coefficient representing the shift in market beta during recessions. Testing whether market beta differs in recessions is equivalent to testing $H_{0}:{\delta }_{1}=0$ versus $H_{1}:{\delta }_{1}\neq 0$. Key estimates are recorded in Table~\ref{tab:Table_Recession_Interaction}:
+\begin{table}[htb]
+	\centering
+	\normalsize
+	\caption{Market Sensitivity in Non-Recession vs. Recession Months}
+	\label{tab:Table_Recession_Interaction}
+	\resizebox{1\textwidth}{!}{%
+	\setlength{\tabcolsep}{4pt}
+	\renewcommand{\arraystretch}{1.05}
+	\begin{tabular}{|>{\centering\arraybackslash}m{4.5cm}|c|S|S|S|c|c|}
+		\hline
+		\textbf{Model} & \multicolumn{1}{c|}{\textbf{Term}} & \multicolumn{1}{c|}{\textbf{Estimate}} & \multicolumn{1}{c|}{\textbf{SE}} & \multicolumn{1}{c|}{\textbf{t-value}} & \multicolumn{1}{c|}{\textbf{p-value}} &\multicolumn{1}{c|}{\textbf{95\% CI}} \\
+		\hline 
+		\multirow{3}{*}{% 
+		\begin{tabular}{c}
+		\textbf{CAPM+Recession} \\ $R^2=0.8316$\\ $Adj.\ R^2=0.8304$\\ RSE=1.999\\ $F_{2,428}=6.792$\\ ($p=0.0012$) \end{tabular} } & \multicolumn{1}{c|}{MktRF\ ($\beta_1$)} & 0.9614 & 0.0251 & 38.335 & \multicolumn{1}{c|}{$<2 \times 10^{-16}$} & \multicolumn{1}{c|}{$[0.9121,\,1.0107]$} \\ 
+		\cline{2-7}
+		 & \multicolumn{1}{c|}{Recession\ ($\delta_0$)} & -0.4240 & 0.3513 & -1.207 & 0.2281 & \multicolumn{1}{c|}{$[-1.1145,-0.2665]$} \\ 
+		\cline{2-7} 
+		& \multicolumn{1}{c|}{MktRF:Recession\ ($\delta_1$)} & 0.1788 & 0.0529 & 3.379 & 0.0008 & \multicolumn{1}{c|}{$[0.0748,0.2828]$} \\ [3.8 em]
+		\hline
+		\multirow{3}{*}{% 
+		\begin{tabular}{c}
+		\textbf{6-Factor+ Recession} \\ $R^2=0.8851$\\ $Adj.\ R^2=0.8830$\\ RSE=1.661\\ $F_{2,423}=3.908$\\ ($p=0.0208$) \end{tabular} } & \multicolumn{1}{c|}{MktRF\ ($\beta_1$)} & 1.0454 & 0.0229 & 45.758 & \multicolumn{1}{c|}{$<2 \times 10^{-16}$} & \multicolumn{1}{c|}{$[1.0005,1.0904]$} \\ 
+		\cline{2-7}
+		 & \multicolumn{1}{c|}{Recession\ ($\delta_0$)} & -0.5899 & 0.3001 & -1.966 & 0.0500 & \multicolumn{1}{c|}{$[-1.1798,-0.0001]$} \\ 
+		\cline{2-7} 
+		& \multicolumn{1}{c|}{MktRF:Recession\ ($\delta_1$)} & 0.0827 & 0.0469 & 1.765 & 0.0783 & \multicolumn{1}{c|}{$[0.0094,0.1748]$} \\ [3.8 em]
+		\hline		
+	\end{tabular}
+}
+\end{table}
+
+For CAPM, MktRF:Recession is positive and highly significant (${\hat{\delta }}_{1}=0.1788$, $t_{428}=3.379$, $p=0.0008$, 95\% CI [0.0748, 0.2828]), providing strong evidence to reject $H_{0}:{\delta }_{1}=0$. Estimated market beta rises from 0.9614 in expansions to 1.1402 in recessions, while the intercept shift ${\delta }_{0}$ is insignificant ($p=0.2281$) and the joint addition significantly improves the fit ($F_{2,428}=6.792$, $p=0.0012$). \\
+However, adding the same terms to the six-factor model leads to different conclusion. Controlling for SMB, HML, RMW, CMA, and Mom results in ${\hat{\delta }}_{1}$ being cut by more than half to 0.0827 $(t_{423}=1.765$, $p=0.0783$, 95\% CI [-0.0094,0.1748]), which is not statistically significant at the 5\% level. Instead, the recession effect mainly performs as a borderline significant downward intercept shift $({\hat{\delta }}_{0}=-0.5899\%$, $p=0.04996$, joint $F_{2,423}=3.908$, $p=0.0208$). Therefore, the beta increase under the CAPM reflects omitted-variable bias. This could be a direct result from other systematic factors shifting during downturns rather than a pure change in market beta. \\
+From part (a) we know that only 36 of 432 months (8.33\%) are recessions, and cluster in four episodes: 1990–1991 (8 months), 2001 (8 months), 2008–2009 (18 months), and 2020 (2 months). This could lead to three major problems: 
+\begin{itemize}
+	\item \textbf{Low statistical power:} ${\delta }_{1}$is estimated from only 36 observations, leading to its standard error (0.0469) being more than double that of ${\beta }_{1}$ (0.0229). This large standard error results in a wide 95\% confidence interval ($[-0.0094, 0.1748]$). Though we fail to reject the null hypothesis under this confidence interval, it could be a result of limited estimation precision rather than the market beta being strictly constant.
+	\item \textbf{Failure of generalization to the future:} Half of all recession months belong to the 2008–2009 financial crisis, so recession-related estimates are heavily driven by one severe episode which may not generalise to future downturns.
+	\item \textbf{Regime volatility and clustering:} Recession months occur in contiguous time periods, and their return dispersion is roughly double that of non-recession periods (SD = 8.551\% vs. 4.333\%). This variance gap indicates potential regime heteroskedasticity. Since standard errors may be underestimated, the borderline OLS p-values should be interpreted with caution.
+\end{itemize}
+
+\section{Model Diagnostic (Part e)}
+We evaluate the goodness of fit and linear-model assumptions of the six-factor model using R's standard four-panel diagnostic suite (Figure 3) and formal specification and influence tests.
+\begin{figure}[htb]
+	\centering
+	\includegraphics[width=0.8\textwidth]{Images/Residual and influence diagnostic.png}
+	\caption{Residual and influence diagnostic plots for the six-factor linear model (1990–2025, n = 432)}
+	\label{fig:Resi_Influ_Diag}
+\end{figure}
+	\subsection{Model Assumptions}
+	\begin{itemize}
+		\item \textbf{Linearity}: In the \textit{Residuals vs Fitted} plot, residuals spread evenly around zero and the LOESS curve is nearly flat, showing that a linear main-effects specification is suitable.
+		\item \textbf{Homoskedasticity}: The \textit{Scale–Location} plot shows a roughly stable spread, and only shows a slight rise at extreme fitted values from a few months. The studentized Breusch–Pagan test yields a $BP=7.2176$, $df=6$ and $p=0.3012$, providing little evidence to reject the null hypothesis and therefore confirming homoskedasticity.
+		\item \textbf{Normality of errors}: The \textit{Normal Q–Q} plot  is essentially linear along the diagonal between quantiles $-2$ and $+2$, though having mild heavy tails in the extremes (observations 120, 369, and 225 are the only months with $|r_{i}^{\ast }|> 3)$. Because n=432 is large, the Shapiro–Wilk test detects this slight non-normality ($W=0.9914$, $p=0.0128$). However, only 22 out of the 432 observations (5.1\%) have $|r_{i}^{\ast }|> 2$, matching the expected 5\%. Therefore, OLS inference remains reliable by the Central Limit Theorem.
+		\item \textbf{No multicollinearity}: The Durbin–Watson test doesn’t show positive serial correlation ($DW=2.1831$, one-sided $p=0.9706$). All Variance Inflation Factors are low: MktRF (1.343), SMB (1.303), HML (2.117), RMW (1.507), CMA (1.999), and Mom (1.179). We can therefore conclude that the $r=0.652$ correlation between HML and CMA does not cause harmful multicollinearity.
+	\end{itemize}
+	\subsection{Extreme Residuals, Influential Observations, and Common Features}
+	Table~\ref{tab:Months_Largest_SR_CD} lists the five months with the largest absolute studentised residuals ($|r_{i}^{\ast }|$) and the largest Cook's distances ($D_{i}$) respectively, as well as their leverage ($h_{ii}$) and recession status.\\
+	\begin{table}[htb]
+		\centering
+		\normalsize
+		\caption{Months with the Largest Studentised Residuals and Cook's Distances}
+		\label{tab:Months_Largest_SR_CD}
+		\resizebox{1\textwidth}{!}{%
+		\begin{tabular}{|c|l|S|S|S|c|l|S|S|S|c|}
+			\hline
+			\textbf{Rank} & {\shortstack{\textbf{Largiest $r_{i}^{\ast }$}\\\textbf{(OBS., Date)}}} & \textbf{$r_{i}^{\ast }$} & \textbf{$h_{ii}$} & \textbf{$D_i$} & \textbf{Rec.} & {\shortstack{\textbf{Largest Cook's}\\\textbf{Distance}\\\textbf{(OBS., Date)}}} & \textbf{$D_i$} & \textbf{$r_i^{\ast }$} & \textbf{$h_{ii}$} & \textbf{Rec.}\\
+			\hline 
+			1 & 120 (\textbf{1999-12}) & 3.93 & 0.06 & 0.1362 & 0 & 120 (\textbf{1999-12}) & 0.1362 & 3.93 & 0.06 & 0\\
+			\hline
+			2 & 225 (\textbf{2008-09}) & -3.14 & 0.024 & 0.0343 & 1 & 133 (\textbf{2001-01}) & 0.0983 & -2.38 & 0.109 & 0\\
+			\hline
+			3 & 369 (\textbf{2020-09}) & 3.11 & 0.011 & 0.0147 & 0 & 232 (\textbf{2009-04}) & 0.0672 & 1.66 & 0.147 & 1\\
+			\hline
+			4 & 364 (\textbf{2020-04}) & -2.91 & 0.038 & 0.0474 & 1 & 364 (\textbf{2020-04}) & 0.0474 & -2.91 & 0.038 & 1\\
+			\hline
+			5 & 211 (\textbf{2007-07}) & 2.89 & 0.01 & 0.0123 & 0 & 126 (\textbf{2000-06}) & 0.0398 & -1.86 & 0.075 & 0\\
+			\hline
+		\end{tabular}
+		}
+	\end{table}
+	Nearly all of these months gather within three major market crises. During these periods, extreme factor shocks produced high leverage which is well above the average p/n=7/432=0.0162 and temporarily disrupted normal sector relationships:\\
+	\begin{itemize}
+		\item 	Dot-com bubble peak and unwind \cite{OfekRichardson2003} (1999-12, 2000-06, 2001-01): Sharp factor extremes in December 1999 produced both the largest residual (+6.26\%, $r_{i}^{\ast }=+3.93$) and the largest Cook's distance (0.1362). January 2001 witnessed a severe momentum crash (Mom =-25.36\%, $h_{ii}=0.109$).
+		\item 	Global Financial Crisis (2007-07, 2008-09, 2009-04): July 2007 is the start of the financial crisis, September 2008 followed the Lehman collapse (y =-13.66\%), and April 2009 was a sharp rebound that happened with the sample's worst momentum crash (Mom =-34.36\%, $h_{ii}=0.147$).
+		\item COVID-19 (2020-04, 2020-09): In April 2020, manufacturing failed to follow the tech-led market recovering (actual y = 10.86\% vs. fitted 15.59\%). However, during the September 2020 growth-stock sell-off, manufacturing held nearly flat (actual y = -0.15\% vs. fitted -5.27\%) \cite{RamelliWagner2020}.
+	\end{itemize}
+The Residuals vs Leverage plot shows that every observation lies well inside the $D_{i}=0.5$ Cook's distance contour. This confirms that none of the observations are influential points. As a sensitivity check, refitting the six-factor model without December 1999 changes coefficient by no more than 0.0181 (the largest shifts are +0.0181 on CMA, +0.0154 on RMW, and -0.0155 on the intercept, only -0.0031 on MktRF). Therefore, the six-factor model provides a robust fit.\\
+\section{Interpretation of the Final Model (Part f)}	
+The estimated coefficients, standard errors, t-statistics, p-values, and 95\% confidence intervals are summarized in Table~\ref{tab: Table_Esti_Res}:
+	\begin{table}[htb]
+		\centering
+		\normalsize
+		\caption{Estimation Results for the Final Six-Factor Model (n=432)}
+		\label{tab: Table_Esti_Res}
+		\begin{tabular}{|l|S|S|S|S|c|}
+			\hline
+			\textbf{Estimate} & \textbf{Std.} & \textbf{Error} 	& \textbf{t-value}	& \textbf{p-value} 	& \textbf{95\% CI} \\
+			\hline
+			Intercept & -0.1556 & 0.0848 & -1.8361 & 0.067 & [-0.3223, 0.0110]\\
+			\hline
+			MktRF & 1.0664 & 0.0213 & 50.1439 & < 0.0001 & [1.0246, 1.1082]\\
+			\hline
+			SMB & 0.1437 & 0.0301 & 4.7765 & < 0.0001 & [0.0846, 0.2028]\\
+			\hline
+			HML & 0.0936 & 0.0363 & 2.5827 & 0.0101 & [0.0224, 0.1649]\\
+			\hline
+			RMW & 0.332 & 0.038 & 8.7267 & < 0.0001 & [0.2572, 0.4067]\\
+			\hline
+			CMA & 0.1841 & 0.0525 & 3.5044 & 0.0005 & [0.0808, 0.2873]\\
+			\hline
+			Mom & -0.0521 & 0.0189 & -2.7624 & 0.006 & [-0.0891, -0.0150]\\
+			\hline
+		\end{tabular}
+	\end{table}
+	\subsection{Interpretation of Each Variable}
+	\begin{itemize}
+		\item 	\textbf{Intercept}: The expected monthly manufacturing excess return when all six factor returns are zero is -0.1556. The p-value is 0.067, the 95\% CI includes zero, so there is little evidence at the 5\% level of abnormal return beyond the six factors.
+		\item 	\textbf{MktRF}: A 1 percentage point increase in the market excess return is associated with an expected 1.0664 percentage point increase in manufacturing excess return. This is the main driver of portfolio returns, showing the pro-market nature of US manufacturing.
+		\item 	\textbf{RMW}: A 1 percentage point increase in the return spread of highly profitable companies over weakly profitable companies is associated with a 0.3320 percentage point increase in manufacturing excess return (ceteris paribus), indicating that the portfolio behaves like a portfolio of firms with robust operating profitability rather than weak profitability.
+		\item 	\textbf{CMA}: A 1 percentage point increase in the return spread between conservatively and aggressively investing firms is associated with a 0.1841 percentage point increase in the manufacturing excess return (ceteris paribus). This positive exposure suggests that the portfolio behaves like established industrial firms, which tend to invest more conservatively than growth-oriented firms.
+		\item 	\textbf{SMB}: A 1 percentage point increase in the size return spread is associated with a 0.1437 percentage point increase in the manufacturing excess return (ceteris paribus). This indicates a modest tilt toward small-cap characteristics relative to the broader market.
+		\item 	\textbf{HML}: A 1 percentage point increase in the return spread of value stocks over growth stocks is associated with a 0.0936 percentage point increase in manufacturing excess return (ceteris paribus). This suggests that the portfolio lean slightly towards the value-stock characteristic.
+		\item 	\textbf{Mom}: A 1 percentage point increase in the return spread of stocks that performed well over the previous year minus stocks that performed poorly is associated with a 0.0521 percentage point decrease in manufacturing excess return (ceteris paribus). This indicates a small but statistically significant negative momentum exposure. 
+	\end{itemize}
+	\subsection{Comparison of Market Beta with CAPM}
+	In Part (b), CAPM has ${\hat{\beta }}_{\text{CAPM}}=1.0052$ with a 95\% CI [0.9615,1.0489], which is statistically indistinguishable from 1 (p=0.814). In the six-factor model, the market beta rises to ${\hat{\beta }}_{\text{6F}}=1.0664$ with 95\% CI [1.0246,1.1082]. Testing $H_{0}:{\beta }_{\text{MktRF}}=1$ now rejects the null hypothesis at the 1\% level ($t_{425}=3.1213$, $p=0.0019$). \\
+	This is a because of omitted-variable bias. Manufacturing has strong positive exposures to RMW (+0.3320) and CMA (+0.1841), both negatively correlated with MktRFs. Sinve RMW and CMA are not included in the CAPM, their negative correlation with MktRF biases ${\hat{\beta }}_{\text{MktRF}}$ downward, making manufacturing appear to have unit beta. \\
+	\subsection{Comparison with Bivariate Plots in Part (a)}
+	Comparing the coefficients in Table 8 with the bivariate scatterplots and correlations from Part (a) has the following features:\\
+	\begin{itemize}
+		\item \textbf{Sign reversals for RMW and CMA}: In the Figure~\ref{fig:Figure_Biv_Rela}, y had negative slopes against RMW (r=-0.13) and CMA (r=-0.15). In the final model, both become strongly positive (+0.3320 and +0.1841, p<0.001). This happens because RMW and CMA are negatively correlated with MktRF. In the bivariate plot, months with high RMW or CMA tend to be those when the market fell, leading to the negative slope. 
+		\item 	\textbf{Attenuation of SMB and Mom}: Both SMB (r=0.24) and Mom (r=-0.33) keep the same sign in the final model, but their magnitudes shrink sharply (SMB: +0.1437; Mom: -0.0521). Since SMB co-moves with MktRF while Mom co-moves negatively with MktRF, their bivariate plots overstate their direct effects by absorbing part of the market's influence.
+		\item \textbf{Emergence of HML}: HML showed almost no linear pattern marginally in Figure~\ref{fig:Figure_Biv_Rela}. However, its coefficient becomes significantly positive (+0.0936) once the other five factors are held constant.
+		\item \textbf{Consistency for MktRF}: MktRF maintains strongly positive the same direction in both the bivariate plots and the final multivariate model.
+	\end{itemize}
+	As a result, bivariate plots can be misleading when predictors are correlated.\\
+\section{Conclusion}
+The six-factor Fama–French model explains monthly US manufacturing excess returns (1990–2025, n=432) significantly better than CAPM, raising $R^{2}$ from 0.8262 to 0.8830 with all six factors retained by hypothesis tests, AIC, and BIC. Controlling for these factors avoids significant calendar effects and eliminates the apparent recession shift in market beta. Diagnostic checks show that the model has robust fit without being affected by multicollinearity, heteroskedasticity, or influential observations. Economically, US manufacturing behaves as a high-beta sector ($\hat{\beta }=1.0664$) tilted toward profitable (RMW), conservatively investing (CMA), smaller (SMB), value (HML), and slightly contrarian (Mom) firms. Despite these exposures, it doesn’t generate significant abnormal return.
+\appendix
+\section{R Code}
+\lstinputlisting[language=R, caption={Fama French code}]{Fama french code.R}
+
+\bibliographystyle{plain}
+\bibliography{Bibliography.bib}
+
+\section{Declaration of AI Use}
+In creating this work, I have used AI tools for the following tasks:
+\begin{itemize}
+	\item \textbf{Spelling and grammar}: I used Grammarly to detect spelling and grammar mistakes throughout the essay.
+	\item \textbf{Improvements to writing}: I used Gemini 4 Neon to get feedback on the clarity of my explanations and the rigor of my logic. Sentences were occasionally remodeled on a sentence-by-sentence basis, without major structural changes or changes to the meaning conveyed in the paragraph.
+	\item \textbf{Coding}: I used Gemini 4 Neon for syntax searching and rectifying minor structural or syntax-related errors in the code.
+	\item \textbf{Formatting}: I used Gemini 4 Neon to get feedback on dividing sections and subsections to convey my ideas in a more readable structure.
+\end{itemize}
+
+\end{document}
